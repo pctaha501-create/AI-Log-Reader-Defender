@@ -10,7 +10,11 @@ Useful additional sources that administrators may export/import include DNS Serv
 
 ## Linux native collection
 
-The Linux collector queries journald with a 20,000-record cap and a 45-second timeout. It also checks recent, readable files including auth/secure, syslog/messages, kernel, UFW, auditd, daemon, cron, mail, Fail2ban, boot, Nginx, Apache, and Lighttpd logs. File logs are included only when the file modification time falls within the requested lookback; each file is capped to its most recent 20,000 lines. Access may require root or membership in the appropriate journal/log-reading groups.
+The Linux collector queries journald with a 20,000-record cap and a 45-second timeout. The standard auditd file is assembled by audit serial and timestamp so SYSCALL, EXECVE, CWD, PATH, and PROCTITLE records become one event before JSONL export. It also checks recent, readable files including auth/secure, syslog/messages, kernel, UFW, auditd, daemon, cron, mail, Fail2ban, boot, Nginx, Apache, and Lighttpd logs. File logs are included only when the file modification time falls within the requested lookback; each file is capped to its most recent 20,000 lines. Access may require root or membership in the appropriate journal/log-reading groups.
+
+## macOS native collection
+
+The macOS collector queries Apple Unified Logging through `/usr/bin/log show --style json --last <duration> --info`. It preserves the original JSON record and normalizes timestamp, message, event type, sender, process, PID, user ID, subsystem, and category when present. macOS may redact private fields depending on the caller's permissions and logging privacy settings. Collection is read-only and does not change the unified logging configuration.
 
 ## Network devices and appliances
 

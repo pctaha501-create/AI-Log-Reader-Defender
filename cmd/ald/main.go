@@ -15,7 +15,7 @@ import (
 	"github.com/pctaha501-create/AI-Log-Reader-Defender/internal/ingest"
 )
 
-const version = "0.5.0"
+const version = "0.6.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -158,21 +158,28 @@ func runCollect(args []string) {
 	if err != nil || d <= 0 {
 		fatal(fmt.Errorf("invalid --since duration: %q", *since))
 	}
-	f, err := os.Create(*out)
+	f, err := os.OpenFile(*out, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
 	if err != nil {
 		fatal(err)
 	}
-	defer f.Close()
-	count, err := collector.Collect(f, d)
-	if err != nil {
+	if err := f.Chmod(0600); err != nil {
+		_ = f.Close()
 		fatal(err)
+	}
+	count, collectErr := collector.Collect(f, d)
+	closeErr := f.Close()
+	if collectErr != nil {
+		fatal(collectErr)
+	}
+	if closeErr != nil {
+		fatal(closeErr)
 	}
 	fmt.Printf("Collected %d records from %s into %s\n", count, collector.Platform(), *out)
 }
 
 func runListen(args []string) {
 	fs := flag.NewFlagSet("listen", flag.ExitOnError)
-	addr := fs.String("addr", "0.0.0.0:5514", "LAN address and port to listen on")
+	addr := fs.String("addr", "127.0.0.1:5514", "LAN address and port to listen on")
 	protocol := fs.String("protocol", "udp", "transport: udp or tcp")
 	format := fs.String("format", "syslog", "message format: syslog, cef, or leef")
 	out := fs.String("out", "network-events.jsonl", "append received events to this JSONL file")
@@ -182,7 +189,10 @@ func runListen(args []string) {
 	if err != nil {
 		fatal(err)
 	}
-	defer f.Close()
+	if err := f.Chmod(0600); err != nil {
+		_ = f.Close()
+		fatal(err)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	fmt.Printf("Listening for %s/%s on %s; writing local events to %s (Ctrl+C to stop)\n", *protocol, *format, *addr, *out)
@@ -190,8 +200,13 @@ func runListen(args []string) {
 	if strings.TrimSpace(*allow) != "" {
 		senders = strings.Split(*allow, ",")
 	}
-	if err := collector.ListenNetworkWithAllowlist(ctx, f, *addr, *protocol, *format, senders, os.Stderr); err != nil {
-		fatal(err)
+	listenErr := collector.ListenNetworkWithAllowlist(ctx, f, *addr, *protocol, *format, senders, os.Stderr)
+	closeErr := f.Close()
+	if listenErr != nil {
+		fatal(listenErr)
+	}
+	if closeErr != nil {
+		fatal(closeErr)
 	}
 }
 

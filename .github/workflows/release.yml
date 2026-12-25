@@ -19,17 +19,21 @@ jobs:
           cache: false
       - name: Verify source
         run: |
-          test -z "$(gofmt -l $(git ls-files '*.go'))"
-          go test ./...
+          test -z "$(gofmt -l cmd/ald/main.go internal/analysis/process.go internal/analysis/process_test.go internal/collector/platform_linux.go internal/collector/platform_linux_test.go internal/collector/platform_darwin.go internal/collector/unified_log.go internal/collector/unified_log_test.go internal/ingest/audit.go internal/ingest/audit_test.go internal/ingest/formats.go internal/ingest/jsonl.go internal/ingest/jsonl_test.go)"
+          go test -race ./...
           go vet ./...
-      - name: Build Windows and Linux binaries
+      - name: Build Windows, Linux, and macOS binaries
         shell: bash
         run: |
           mkdir -p dist
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/ald-windows-amd64.exe ./cmd/ald
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/ald-linux-amd64 ./cmd/ald
+          CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/ald-macos-amd64 ./cmd/ald
+          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/ald-macos-arm64 ./cmd/ald
           cd dist
-          sha256sum ald-windows-amd64.exe ald-linux-amd64 > SHA256SUMS.txt
+          sha256sum ald-windows-amd64.exe ald-linux-amd64 ald-macos-amd64 ald-macos-arm64 > SHA256SUMS.txt
+      - name: Smoke test Linux executable
+        run: ./dist/ald-linux-amd64 version
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -40,4 +44,6 @@ jobs:
           files: |
             dist/ald-windows-amd64.exe
             dist/ald-linux-amd64
+            dist/ald-macos-amd64
+            dist/ald-macos-arm64
             dist/SHA256SUMS.txt

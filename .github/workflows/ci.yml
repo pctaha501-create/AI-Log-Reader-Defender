@@ -17,8 +17,21 @@ jobs:
         with:
           go-version: '1.27.x'
           cache: false
-      - name: Format Go source
-        run: gofmt -w $(git ls-files '*.go')
+      - name: Verify changed Go formatting
+        shell: bash
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            git fetch origin "$GITHUB_BASE_REF" --depth=1
+            changed=$(git diff --name-only "origin/$GITHUB_BASE_REF"...HEAD -- '*.go')
+          else
+            changed=$(git diff --name-only "$BEFORE_SHA" "$GITHUB_SHA" -- '*.go')
+          fi
+          if [[ -n "$changed" ]]; then
+            unformatted=$(printf '%s\n' "$changed" | xargs -r gofmt -l)
+            test -z "$unformatted"
+          fi
       - name: Test with race detector
         run: go test -race ./...
       - name: Static analysis
@@ -32,10 +45,22 @@ jobs:
         include:
           - name: Windows x64
             os: windows-latest
+            goos: windows
+            goarch: amd64
             filename: ald-windows-amd64.exe
+            artifact: ald-windows-amd64
           - name: Ubuntu Linux x64
             os: ubuntu-latest
+            goos: linux
+            goarch: amd64
             filename: ald-linux-amd64
+            artifact: ald-linux-amd64
+          - name: macOS Apple Silicon
+            os: macos-latest
+            goos: darwin
+            goarch: arm64
+            filename: ald-macos-arm64
+            artifact: ald-macos-arm64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -47,9 +72,16 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist
-          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "dist/${{ matrix.filename }}" ./cmd/ald
+          CGO_ENABLED=0 GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} go build -trimpath -ldflags="-s -w" -o "dist/${{ matrix.filename }}" ./cmd/ald
       - name: Smoke test
         shell: bash
         run: |
           ./dist/${{ matrix.filename }} version
           ./dist/${{ matrix.filename }} analyze --input testdata/sample-events.jsonl
+      - name: Upload executable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/${{ matrix.filename }}
+          if-no-files-found: error
+          retention-days: 30

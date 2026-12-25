@@ -12,8 +12,11 @@ import (
 	"github.com/pctaha501-create/AI-Log-Reader-Defender/internal/model"
 )
 
+const maxJSONLInputBytes = 64 << 20
+
 func ReadJSONL(r io.Reader) ([]model.Event, error) {
-	s := bufio.NewScanner(r)
+	limited := &io.LimitedReader{R: r, N: maxJSONLInputBytes + 1}
+	s := bufio.NewScanner(limited)
 	s.Buffer(make([]byte, 64*1024), 8*1024*1024)
 	events := []model.Event{}
 	for line := 1; s.Scan(); line++ {
@@ -35,6 +38,9 @@ func ReadJSONL(r io.Reader) ([]model.Event, error) {
 	}
 	if err := s.Err(); err != nil {
 		return nil, fmt.Errorf("read JSONL: %w", err)
+	}
+	if limited.N == 0 {
+		return nil, fmt.Errorf("JSONL input exceeds %d MiB limit", maxJSONLInputBytes>>20)
 	}
 	return events, nil
 }

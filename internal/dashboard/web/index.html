@@ -21,10 +21,9 @@
 </aside>
 <main class="main">
 <header class="topbar">
-  <div><div class="eyebrow">SECURITY CONSOLE</div><h1 id="page-title">Overview</h1></div>
+  <div><div class="eyebrow">SECURITY OPERATIONS CENTER</div><h1 id="page-title">Overview</h1></div>
   <div class="top-actions"><span class="status-chip" id="api-state"><i></i> CONNECTING</span><span class="status-chip" id="updated-at">WAITING</span><button class="button secondary" id="refresh">↻ Refresh</button></div>
 </header>
-
 <section class="page active" id="page-overview">
   <div class="summary-row">
     <article class="metric"><div class="metric-head">EVENTS ANALYZED <span class="metric-icon">≋</span></div><strong id="metric-events">—</strong><small>Records in current input</small></article>
@@ -33,31 +32,15 @@
     <article class="metric"><div class="metric-head">PROCESS RECORDS <span class="metric-icon">▤</span></div><strong id="metric-processes">—</strong><small>Extracted from input events</small></article>
   </div>
   <div class="content-grid">
-    <article class="panel severity-panel">
-      <div class="panel-heading"><div><div class="eyebrow">DETECTION BREAKDOWN</div><h2>Findings by severity</h2></div><span class="subtle" id="severity-total">— findings</span></div>
-      <div class="chart-layout"><div class="donut" id="severity-donut"><div class="donut-center"><strong id="donut-total">—</strong><span>FINDINGS</span></div></div><div class="legend" id="severity-legend"></div></div>
-    </article>
-    <article class="panel health-panel">
-      <div class="panel-heading"><div><div class="eyebrow">INPUT STATUS</div><h2>Analysis source</h2></div><span class="status-chip" id="source-state">—</span></div>
-      <dl class="details">
-        <div><dt>Host</dt><dd id="detail-host">—</dd></div>
-        <div><dt>Platform</dt><dd id="detail-platform">—</dd></div>
-        <div><dt>Input file</dt><dd id="detail-input">—</dd></div>
-        <div><dt>Last modified</dt><dd id="detail-modified">—</dd></div>
-        <div><dt>Network records</dt><dd id="detail-network">—</dd></div>
-      </dl>
-      <div class="panel-actions"><button class="button" id="copy-report">Copy AI report</button><span id="copy-status" role="status"></span></div>
-    </article>
+    <article class="panel severity-panel"><div class="panel-heading"><div><div class="eyebrow">DETECTION BREAKDOWN</div><h2>Findings by severity</h2></div><span class="subtle" id="severity-total">— findings</span></div><div class="chart-layout"><div class="donut" id="severity-donut"><div class="donut-center"><strong id="donut-total">—</strong><span>FINDINGS</span></div></div><div class="legend" id="severity-legend"></div></div></article>
+    <article class="panel health-panel"><div class="panel-heading"><div><div class="eyebrow">INPUT STATUS</div><h2>Analysis source</h2></div><span class="status-chip" id="source-state">—</span></div><dl class="details"><div><dt>Host</dt><dd id="detail-host">—</dd></div><div><dt>Platform</dt><dd id="detail-platform">—</dd></div><div><dt>Input file</dt><dd id="detail-input">—</dd></div><div><dt>Last modified</dt><dd id="detail-modified">—</dd></div><div><dt>Network records</dt><dd id="detail-network">—</dd></div></dl><div class="panel-actions"><button class="button" id="copy-report">Copy AI report</button><span id="copy-status" role="status"></span></div></article>
   </div>
   <article class="panel latest-panel"><div class="panel-heading"><div><div class="eyebrow">MOST RECENT</div><h2>Latest findings</h2></div><button class="button ghost" data-go="findings">View all →</button></div><div id="latest-findings" class="latest-list"><div class="empty">Waiting for analysis data…</div></div></article>
 </section>
-
 <section class="page" id="page-events"><div class="toolbar"><input id="event-search" placeholder="Search message, host, user, event ID…"><span id="event-total" class="subtle">— events</span></div><article class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>TIME</th><th>HOST</th><th>LEVEL</th><th>EVENT ID</th><th>USER</th><th>MESSAGE</th></tr></thead><tbody id="events-body"></tbody></table></div></article></section>
 <section class="page" id="page-findings"><div class="toolbar"><select id="finding-filter"><option value="all">All severities</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select><span id="finding-total" class="subtle">— findings</span></div><div id="findings-list" class="finding-list"></div></section>
 <section class="page" id="page-processes"><div class="toolbar"><span class="subtle">Process records extracted from input events</span><span id="process-total" class="subtle">— records</span></div><article class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>TIME</th><th>HOST</th><th>PID / PPID</th><th>IMAGE</th><th>PARENT</th><th>COMMAND</th></tr></thead><tbody id="processes-body"></tbody></table></div></article></section>
 <section class="page" id="page-network"><div class="toolbar"><span class="subtle">Network records extracted from input events</span><span id="network-total" class="subtle">— records</span></div><article class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>TIME</th><th>HOST</th><th>SOURCE</th><th>DESTINATION</th><th>PROTOCOL</th><th>ACTION</th></tr></thead><tbody id="network-body"></tbody></table></div></article></section>
-
 <footer><span>AI LOG READER & DEFENDER</span><span id="footer-version">—</span><span id="footer-refresh">Auto refresh</span></footer>
-</main></div>
-<script src="/app.js" defer></script>
+</main></div><script src="/app.js" defer></script>
 </body></html>

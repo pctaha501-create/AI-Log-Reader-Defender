@@ -58,7 +58,7 @@ jobs:
             filename: ald-linux-amd64
             artifact: ald-linux-amd64
           - name: macOS native
-            os: macos-latest
+            os: macos-15
             goos: darwin
             artifact: ald-macos-native
     runs-on: ${{ matrix.os }}

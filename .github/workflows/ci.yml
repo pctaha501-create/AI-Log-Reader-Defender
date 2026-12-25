@@ -13,12 +13,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27.x'
           cache: false
-      - name: Format Go source
-        run: gofmt -w $(git ls-files '*.go')
+      - name: Verify changed Go formatting
+        shell: bash
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            git fetch origin "$GITHUB_BASE_REF"
+            changed=$(git diff --name-only "origin/$GITHUB_BASE_REF"...HEAD -- '*.go')
+          else
+            changed=$(git diff --name-only "$BEFORE_SHA" "$GITHUB_SHA" -- '*.go')
+          fi
+          if [[ -n "$changed" ]]; then
+            unformatted=$(printf '%s\n' "$changed" | xargs -r gofmt -l)
+            test -z "$unformatted"
+          fi
       - name: Test with race detector
         run: go test -race ./...
       - name: Static analysis
@@ -32,10 +47,16 @@ jobs:
         include:
           - name: Windows x64
             os: windows-latest
+            goos: windows
+            goarch: amd64
             filename: ald-windows-amd64.exe
+            artifact: ald-windows-amd64
           - name: Ubuntu Linux x64
             os: ubuntu-latest
+            goos: linux
+            goarch: amd64
             filename: ald-linux-amd64
+            artifact: ald-linux-amd64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -47,9 +68,48 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist
-          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "dist/${{ matrix.filename }}" ./cmd/ald
+          filename="${{ matrix.filename }}"
+          CGO_ENABLED=0 GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} go build -trimpath -ldflags="-s -w" -o "dist/${filename}" ./cmd/ald
+          if [[ "${{ matrix.goos }}" == "linux" ]]; then
+            CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/ald-macos-amd64 ./cmd/ald
+            CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/ald-macos-arm64 ./cmd/ald
+          fi
+          echo "BINARY_PATH=dist/${filename}" >> "$GITHUB_ENV"
       - name: Smoke test
         shell: bash
         run: |
-          ./dist/${{ matrix.filename }} version
-          ./dist/${{ matrix.filename }} analyze --input testdata/sample-events.jsonl
+          "$BINARY_PATH" version
+          "$BINARY_PATH" analyze --input testdata/sample-events.jsonl
+          "$BINARY_PATH" analyze --input testdata/sample-linux-audit.log --json > dist/linux-audit-smoke.json
+          grep -q 'process.suspicious-parent-child' dist/linux-audit-smoke.json
+          if [[ "${{ matrix.goos }}" != "windows" ]]; then
+            "$BINARY_PATH" dashboard --input testdata/sample-events.jsonl --addr 127.0.0.1:18765 --refresh 1s > dist/dashboard.log 2>&1 &
+            dashboard_pid=$!
+            trap 'kill "$dashboard_pid" 2>/dev/null || true' EXIT
+            for attempt in $(seq 1 30); do
+              if curl -fsS http://127.0.0.1:18765/api/status > dist/dashboard-status.json; then break; fi
+              sleep 0.25
+            done
+            curl -fsS http://127.0.0.1:18765/ | grep -q 'SECURITY OPERATIONS CENTER'
+            grep -q '"event_count":7' dist/dashboard-status.json
+            kill "$dashboard_pid" 2>/dev/null || true
+            wait "$dashboard_pid" 2>/dev/null || true
+            trap - EXIT
+          fi
+      - name: Upload executable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/${{ matrix.filename }}
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload macOS cross-builds
+        if: matrix.goos == 'linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ald-macos
+          path: |
+            dist/ald-macos-amd64
+            dist/ald-macos-arm64
+          if-no-files-found: error
+          retention-days: 30

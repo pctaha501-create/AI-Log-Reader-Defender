@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"strings"
@@ -12,10 +14,11 @@ import (
 
 	"github.com/pctaha501-create/AI-Log-Reader-Defender/internal/analysis"
 	"github.com/pctaha501-create/AI-Log-Reader-Defender/internal/collector"
+	"github.com/pctaha501-create/AI-Log-Reader-Defender/internal/dashboard"
 	"github.com/pctaha501-create/AI-Log-Reader-Defender/internal/ingest"
 )
 
-const version = "0.5.0"
+const version = "0.7.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -33,6 +36,8 @@ func main() {
 		runCollect(os.Args[2:])
 	case "listen":
 		runListen(os.Args[2:])
+	case "dashboard":
+		runDashboard(os.Args[2:])
 	default:
 		usage()
 		os.Exit(2)
@@ -41,11 +46,12 @@ func main() {
 
 func usage() {
 	fmt.Fprintln(os.Stderr, "AI Log Reader & Defender")
-	fmt.Fprintln(os.Stderr, "Usage: ald <version|analyze|train|collect|listen>")
+	fmt.Fprintln(os.Stderr, "Usage: ald <version|analyze|train|collect|listen|dashboard>")
 	fmt.Fprintln(os.Stderr, "  analyze --input events.log [--format auto] [--baseline baseline.json] [--json]")
 	fmt.Fprintln(os.Stderr, "  train --input trusted-events.log --output baseline.json [--format auto]")
 	fmt.Fprintln(os.Stderr, "  collect --since 1h --out events.jsonl")
 	fmt.Fprintln(os.Stderr, "  listen --addr 0.0.0.0:5514 --protocol udp --format syslog --allow 192.0.2.10,192.0.2.0/24 --out network.jsonl")
+	fmt.Fprintln(os.Stderr, "  dashboard --input events.jsonl --addr 127.0.0.1:8080 [--refresh 1s] [--token <secret-for-remote-access>]")
 }
 
 func runAnalyze(args []string) {
@@ -158,21 +164,28 @@ func runCollect(args []string) {
 	if err != nil || d <= 0 {
 		fatal(fmt.Errorf("invalid --since duration: %q", *since))
 	}
-	f, err := os.Create(*out)
+	f, err := os.OpenFile(*out, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
 	if err != nil {
 		fatal(err)
 	}
-	defer f.Close()
-	count, err := collector.Collect(f, d)
-	if err != nil {
+	if err := f.Chmod(0600); err != nil {
+		_ = f.Close()
 		fatal(err)
+	}
+	count, collectErr := collector.Collect(f, d)
+	closeErr := f.Close()
+	if collectErr != nil {
+		fatal(collectErr)
+	}
+	if closeErr != nil {
+		fatal(closeErr)
 	}
 	fmt.Printf("Collected %d records from %s into %s\n", count, collector.Platform(), *out)
 }
 
 func runListen(args []string) {
 	fs := flag.NewFlagSet("listen", flag.ExitOnError)
-	addr := fs.String("addr", "0.0.0.0:5514", "LAN address and port to listen on")
+	addr := fs.String("addr", "127.0.0.1:5514", "LAN address and port to listen on")
 	protocol := fs.String("protocol", "udp", "transport: udp or tcp")
 	format := fs.String("format", "syslog", "message format: syslog, cef, or leef")
 	out := fs.String("out", "network-events.jsonl", "append received events to this JSONL file")
@@ -182,7 +195,10 @@ func runListen(args []string) {
 	if err != nil {
 		fatal(err)
 	}
-	defer f.Close()
+	if err := f.Chmod(0600); err != nil {
+		_ = f.Close()
+		fatal(err)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	fmt.Printf("Listening for %s/%s on %s; writing local events to %s (Ctrl+C to stop)\n", *protocol, *format, *addr, *out)
@@ -190,12 +206,48 @@ func runListen(args []string) {
 	if strings.TrimSpace(*allow) != "" {
 		senders = strings.Split(*allow, ",")
 	}
-	if err := collector.ListenNetworkWithAllowlist(ctx, f, *addr, *protocol, *format, senders, os.Stderr); err != nil {
-		fatal(err)
+	listenErr := collector.ListenNetworkWithAllowlist(ctx, f, *addr, *protocol, *format, senders, os.Stderr)
+	closeErr := f.Close()
+	if listenErr != nil {
+		fatal(listenErr)
+	}
+	if closeErr != nil {
+		fatal(closeErr)
 	}
 }
 
 func fatal(err error) {
 	fmt.Fprintln(os.Stderr, "error:", err)
 	os.Exit(1)
+}
+
+func runDashboard(args []string) {
+	fs := flag.NewFlagSet("dashboard", flag.ExitOnError)
+	input := fs.String("input", "events.jsonl", "local log file to monitor")
+	addr := fs.String("addr", "127.0.0.1:8080", "dashboard listen address (non-loopback requires --token)")
+	refresh := fs.Duration("refresh", time.Second, "file refresh interval (250ms to 1m)")
+	token := fs.String("token", "", "bearer token required for non-loopback access (minimum 16 characters)")
+	_ = fs.Parse(args)
+	dash, err := dashboard.NewServer(*input, *refresh, *token, *addr, version)
+	if err != nil {
+		fatal(err)
+	}
+	defer dash.Close()
+	listener, err := net.Listen("tcp", *addr)
+	if err != nil {
+		fatal(err)
+	}
+	server := &http.Server{Handler: dash.Handler(), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	go func() {
+		<-ctx.Done()
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = server.Shutdown(shutdownCtx)
+	}()
+	fmt.Printf("AI Log Reader & Defender dashboard: http://%s/\n", listener.Addr().String())
+	if err := server.Serve(listener); err != nil && err != http.ErrServerClosed {
+		fatal(err)
+	}
 }

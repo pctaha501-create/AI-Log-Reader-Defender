@@ -2,6 +2,7 @@ package ingest
 
 import (
 	"bufio"
+	"bytes"
 	"fmt"
 	"io"
 	"regexp"
@@ -12,16 +13,29 @@ import (
 	"github.com/pctaha501-create/AI-Log-Reader-Defender/internal/model"
 )
 
+const maxExplicitInputBytes = 64 << 20
+
 var (
 	rfc5424 = regexp.MustCompile("^<(\\d{1,3})>(\\d+) (\\S+) (\\S+) (\\S+) (\\S+) (\\S+) (.*)$")
 	rfc3164 = regexp.MustCompile("^<(\\d{1,3})>([A-Z][a-z]{2}\\s+\\d{1,2}\\s+\\d{2}:\\d{2}:\\d{2})\\s+(\\S+)\\s+([^:]+):\\s?(.*)$")
-	kvPair = regexp.MustCompile("(?:^|\\s)([A-Za-z][A-Za-z0-9_.-]*)=(?:\"([^\"]*)\"|(\\S+))")
+	kvPair  = regexp.MustCompile("(?:^|\\s)([A-Za-z][A-Za-z0-9_.-]*)=(?:\"([^\"]*)\"|(\\S+))")
 )
 
 // Read parses a supported line-oriented format into normalized events.
 // Supported formats: jsonl, syslog (RFC 3164/5424), cef, and leef.
 func Read(r io.Reader, format string) ([]model.Event, error) {
-	switch strings.ToLower(strings.TrimSpace(format)) {
+	selected := strings.ToLower(strings.TrimSpace(format))
+	if selected != "" && selected != "jsonl" && selected != "auto" {
+		data, err := io.ReadAll(io.LimitReader(r, maxExplicitInputBytes+1))
+		if err != nil {
+			return nil, fmt.Errorf("read input: %w", err)
+		}
+		if len(data) > maxExplicitInputBytes {
+			return nil, fmt.Errorf("input exceeds %d MiB limit", maxExplicitInputBytes>>20)
+		}
+		r = bytes.NewReader(data)
+	}
+	switch selected {
 	case "", "jsonl":
 		return ReadJSONL(r)
 	case "auto":
@@ -303,12 +317,12 @@ func addNetworkFields(raw map[string]any, message string) {
 
 func mapNetworkAliases(raw map[string]any, fields map[string]string) {
 	aliases := map[string][]string{
-		"source_ip": {"src", "srcip", "src_ip", "sourceip", "source_ip"},
-		"destination_ip": {"dst", "dstip", "dst_ip", "destinationip", "destination_ip"},
-		"source_port": {"spt", "srcport", "src_port", "sourceport", "source_port"},
+		"source_ip":        {"src", "srcip", "src_ip", "sourceip", "source_ip"},
+		"destination_ip":   {"dst", "dstip", "dst_ip", "destinationip", "destination_ip"},
+		"source_port":      {"spt", "srcport", "src_port", "sourceport", "source_port"},
 		"destination_port": {"dpt", "dstport", "dst_port", "destinationport", "destination_port", "dport"},
-		"protocol": {"proto", "protocol"},
-		"action": {"act", "action", "disposition"},
+		"protocol":         {"proto", "protocol"},
+		"action":           {"act", "action", "disposition"},
 	}
 	for target, keys := range aliases {
 		for _, key := range keys {

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Log Reader & Defender</title><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar">
+  <div class="brand"><div class="brand-mark">ALD</div><div><b>AI LOG READER</b><small>& DEFENDER</small></div></div>
+  <div class="side-label">OPERATIONS</div>
+  <nav id="nav">
+    <button class="nav-item active" data-page="overview">◈ <span>Overview</span></button>
+    <button class="nav-item" data-page="events">▤ <span>Events</span></button>
+    <button class="nav-item" data-page="findings">⌁ <span>Findings</span></button>
+    <button class="nav-item" data-page="processes">⌘ <span>Processes</span></button>
+    <button class="nav-item" data-page="network">⇄ <span>Network</span></button>
+    <button class="nav-item" data-page="settings">⚙ <span>Settings</span></button>
+  </nav>
+  <div class="sidebar-bottom"><span class="dot green"></span> LOCAL ANALYSIS<br><small>NO CLOUD · NO TELEMETRY</small></div>
+</aside>
+<main class="main">
+  <header class="topbar"><div><div class="eyebrow">SECURITY OPERATIONS CENTER</div><h1 id="page-title">Overview</h1></div><div class="top-status"><span id="api-state" class="pill"><i class="dot"></i> CONNECTING</span><span id="network-state" class="pill"><i class="dot"></i> NETWORK</span><span class="pill red-pill">OFFLINE MODE</span></div></header>
+  <section id="page-overview" class="page active">
+    <div class="welcome"><div><div class="eyebrow">LIVE TELEMETRY · LOCAL HOST</div><h2>Threat visibility.<br><em>Without the cloud.</em></h2><p id="host-line">Loading host status…</p></div><div class="scan-ring"><span>ALD</span><small>DEFENSE<br>ACTIVE</small></div></div>
+    <div class="metrics"><article class="metric"><label>EVENTS ANALYZED</label><strong id="metric-events">—</strong><small>Current input snapshot</small></article><article class="metric"><label>FINDINGS</label><strong id="metric-findings">—</strong><small>Rule-based detections</small></article><article class="metric danger"><label>HIGH / CRITICAL</label><strong id="metric-high">—</strong><small>Priority triage</small></article><article class="metric"><label>PROCESSES</label><strong id="metric-processes">—</strong><small>Observed process records</small></article></div>
+    <div class="grid-two"><article class="panel"><div class="panel-head"><div><span class="eyebrow">SEVERITY DISTRIBUTION</span><h3>Finding levels</h3></div><span class="live-tag">● LIVE</span></div><div id="severity-bars" class="bars"></div></article><article class="panel"><div class="panel-head"><div><span class="eyebrow">LATEST SIGNALS</span><h3>Priority findings</h3></div><button class="text-button" data-goto="findings">View all →</button></div><div id="latest-findings" class="compact-list"><div class="empty">Waiting for events…</div></div></article></div>
+  </section>
+  <section id="page-events" class="page"><div class="toolbar"><input id="event-search" placeholder="Search host, event, user, message…"><span class="muted" id="event-total">0 events</span></div><div class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>TIME</th><th>HOST</th><th>LEVEL</th><th>EVENT</th><th>USER</th><th>MESSAGE</th></tr></thead><tbody id="events-body"></tbody></table></div></div></section>
+  <section id="page-findings" class="page"><div class="toolbar"><select id="finding-filter"><option value="all">All severities</option><option>critical</option><option>high</option><option>medium</option><option>low</option></select><span class="muted" id="finding-total">0 findings</span></div><div id="findings-list" class="finding-list"></div></section>
+  <section id="page-processes" class="page"><div class="toolbar"><span class="muted">Structured process events with PID / PPID context</span><span class="muted" id="process-total">0 processes</span></div><div class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>TIME</th><th>HOST</th><th>PID / PPID</th><th>IMAGE</th><th>PARENT</th><th>COMMAND</th></tr></thead><tbody id="processes-body"></tbody></table></div></div></section>
+  <section id="page-network" class="page"><div class="toolbar"><span class="muted">Observed network events from imported logs</span><span class="muted" id="network-total">0 connections</span></div><div class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>TIME</th><th>HOST</th><th>SOURCE</th><th>DESTINATION</th><th>PROTO</th><th>ACTION</th></tr></thead><tbody id="network-body"></tbody></table></div></div></section>
+  <section id="page-settings" class="page"><div class="panel settings-panel"><span class="eyebrow">LOCAL CONFIGURATION</span><h3>Dashboard settings</h3><div class="setting-row"><div><b>Input file</b><small>File monitored for changes</small></div><code id="setting-input">—</code></div><div class="setting-row"><div><b>Refresh interval</b><small>Dashboard polls status every second</small></div><code>1 second</code></div><div class="setting-row"><div><b>Network link</b><small>Local interface state; not an internet connectivity test</small></div><code id="setting-network">—</code></div><div class="setting-row"><div><b>Data mode</b><small>Analysis and collection remain local</small></div><code>OFFLINE / LOCAL</code></div><label class="token-label" for="access-token">Remote dashboard access token</label><div class="token-entry"><input id="access-token" type="password" placeholder="Paste token only if remote access is enabled"><button id="save-token">Save in this browser</button></div><p class="hint">The token is stored in this browser session only. Remote binds require a token of at least 16 characters.</p><div id="dashboard-error" class="error-box hidden"></div></div></section>
+  <footer><span>AI LOG READER & DEFENDER <b id="version">—</b></span><span>LOCAL-FIRST · EXPLAINABLE DETECTIONS · <b id="updated">WAITING</b></span></footer>
+</main></div><script src="/app.js" defer></script></body></html>

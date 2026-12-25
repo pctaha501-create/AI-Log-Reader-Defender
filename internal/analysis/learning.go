@@ -17,9 +17,9 @@ import (
 const baselineSchemaVersion = 1
 
 var (
-	baselineIPPattern = regexp.MustCompile(`(?i)\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b`)
+	baselineIPPattern     = regexp.MustCompile(`(?i)\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b`)
 	baselineNumberPattern = regexp.MustCompile(`\b[0-9]+\b`)
-	baselineHexPattern = regexp.MustCompile(`(?i)\b[0-9a-f]{12,}\b`)
+	baselineHexPattern    = regexp.MustCompile(`(?i)\b[0-9a-f]{12,}\b`)
 )
 
 // Baseline is a local, vendor-neutral profile learned from previously observed
@@ -43,8 +43,8 @@ func TrainBaseline(events []model.Event) Baseline {
 		EventCount:             len(events),
 		ProviderCounts:         make(map[string]int),
 		ProviderSignatureCount: make(map[string]int),
-		HostCounts:              make(map[string]int),
-		HostSignatureCount:      make(map[string]int),
+		HostCounts:             make(map[string]int),
+		HostSignatureCount:     make(map[string]int),
 	}
 	for _, event := range events {
 		provider := eventProvider(event)
@@ -68,16 +68,26 @@ func AnalyzeWithBaseline(events []model.Event, baseline Baseline) (model.Report,
 	report := Analyze(events)
 	providers := make(map[string][]int)
 	newPatterns := make(map[string][]int)
+	newHosts := make(map[string][]int)
+	newHostPatterns := make(map[string][]int)
 	for i, event := range events {
 		provider := eventProvider(event)
 		signature := eventSignature(event)
 		if baseline.ProviderCounts[provider] == 0 {
 			providers[provider] = append(providers[provider], i)
-			continue
+		} else {
+			key := provider + "|" + signature
+			if baseline.ProviderSignatureCount[key] == 0 && baseline.ProviderCounts[provider] >= 25 {
+				newPatterns[key] = append(newPatterns[key], i)
+			}
 		}
-		key := provider + "|" + signature
-		if baseline.ProviderSignatureCount[key] == 0 && baseline.ProviderCounts[provider] >= 25 {
-			newPatterns[key] = append(newPatterns[key], i)
+		if host := normalizeKey(event.Host); host != "" {
+			if baseline.HostCounts[host] == 0 {
+				newHosts[host] = append(newHosts[host], i)
+			} else if baseline.HostCounts[host] >= 25 && baseline.HostSignatureCount[host+"|"+signature] == 0 {
+				key := host + "|" + signature
+				newHostPatterns[key] = append(newHostPatterns[key], i)
+			}
 		}
 	}
 
@@ -106,6 +116,33 @@ func AnalyzeWithBaseline(events []model.Event, baseline Baseline) (model.Report,
 			"learning.unseen-event-pattern", "low", "New event pattern for a known source",
 			"A known log source emitted an event fingerprint that was not observed during baseline training. Review the raw events and surrounding activity; software updates and configuration changes can also introduce new patterns.",
 			indexes, []string{fmt.Sprintf("provider_signature=%s; baseline_provider_events=%d; observed_events=%d", key, baseline.ProviderCounts[strings.SplitN(key, "|", 2)[0]], len(indexes))},
+		))
+	}
+
+	hostNames := make([]string, 0, len(newHosts))
+	for name := range newHosts {
+		hostNames = append(hostNames, name)
+	}
+	sort.Strings(hostNames)
+	for _, name := range hostNames {
+		indexes := newHosts[name]
+		report.Findings = append(report.Findings, finding(
+			"learning.unseen-host", "low", "Previously unseen host",
+			"A host was not present in the trained baseline. This may indicate a newly added device or a changed collection scope; host novelty alone is not evidence of compromise.",
+			indexes, []string{fmt.Sprintf("host=%q; observed_events=%d", name, len(indexes))},
+		))
+	}
+	hostPatternKeys := make([]string, 0, len(newHostPatterns))
+	for key := range newHostPatterns {
+		hostPatternKeys = append(hostPatternKeys, key)
+	}
+	sort.Strings(hostPatternKeys)
+	for _, key := range hostPatternKeys {
+		indexes := newHostPatterns[key]
+		report.Findings = append(report.Findings, finding(
+			"learning.unseen-host-event-pattern", "low", "New event pattern for a known host",
+			"A known host emitted an event fingerprint not observed during baseline training. Review surrounding events; updates and configuration changes can also introduce new patterns.",
+			indexes, []string{fmt.Sprintf("host_signature=%s; baseline_host_events=%d; observed_events=%d", key, baseline.HostCounts[strings.SplitN(key, "|", 2)[0]], len(indexes))},
 		))
 	}
 
@@ -156,6 +193,13 @@ func LoadBaseline(r io.Reader) (Baseline, error) {
 	}
 	if err := baseline.Validate(); err != nil {
 		return Baseline{}, err
+	}
+	var trailing any
+	if err := dec.Decode(&trailing); err != io.EOF {
+		if err == nil {
+			return Baseline{}, fmt.Errorf("read baseline: multiple JSON values")
+		}
+		return Baseline{}, fmt.Errorf("read baseline trailing content: %w", err)
 	}
 	return baseline, nil
 }

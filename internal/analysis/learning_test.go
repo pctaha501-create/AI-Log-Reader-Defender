@@ -74,3 +74,32 @@ func TestLoadBaselineRejectsInvalidSchema(t *testing.T) {
 		t.Fatal("expected unsupported schema error")
 	}
 }
+
+func TestAnalyzeWithBaselineUsesHostCountsAndSignatures(t *testing.T) {
+	training := make([]model.Event, 30)
+	for i := range training {
+		training[i] = model.Event{Provider: "known", Host: "host-a", EventID: "heartbeat"}
+	}
+	baseline := TrainBaseline(training)
+	report, err := AnalyzeWithBaseline([]model.Event{{Provider: "known", Host: "host-a", EventID: "admin-login"}}, baseline)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasRule(report, "learning.unseen-host-event-pattern") {
+		t.Fatalf("expected unseen host pattern, got %#v", report.Findings)
+	}
+	newHost, err := AnalyzeWithBaseline([]model.Event{{Provider: "known", Host: "host-b", EventID: "heartbeat"}}, baseline)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasRule(newHost, "learning.unseen-host") {
+		t.Fatalf("expected unseen host, got %#v", newHost.Findings)
+	}
+}
+
+func TestLoadBaselineRejectsTrailingJSON(t *testing.T) {
+	valid := `{"schema_version":1,"event_count":1,"provider_counts":{"switch":1},"provider_signature_counts":{},"host_counts":{},"host_signature_counts":{}}`
+	if _, err := LoadBaseline(strings.NewReader(valid + ` {"extra":true}`)); err == nil {
+		t.Fatal("expected second JSON value to be rejected")
+	}
+}

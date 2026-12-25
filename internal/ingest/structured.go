@@ -107,30 +107,30 @@ func scalarValue(v any) (any, bool) {
 // Original keys remain untouched so source-specific evidence is not lost.
 func applyCommonAliases(raw map[string]any) {
 	aliases := map[string][]string{
-		"timestamp": {"@timestamp", "timestamp", "time", "event.created", "event.start", "event.ingested", "winlog.time_created", "timecreated.systemtime", "system.timecreated.systemtime", "systemtime", "timecreated", "datetime", "event_time", "eventtime", "generated", "created_at", "occurred_at"},
-		"event_id":  {"event.id", "event.code", "winlog.event_id", "system.eventid", "eventid", "event_code", "eventcode", "signature_id", "signatureid", "logid"},
-		"provider":  {"winlog.provider_name", "event.provider", "system.provider.name", "provider.name", "providername", "source_name", "sourcename", "service", "application"},
-		"host":      {"host.name", "observer.name", "system.computer", "computer", "hostname", "device_name", "devicename", "observername"},
-		"user":      {"user.name", "user.target.name", "user.effective.name", "winlog.user.name", "username", "account_name", "accountname", "subjectusername", "targetusername", "principal"},
-		"source_ip": {"source.ip", "client.ip", "src.ip", "src_ip", "srcip", "sourceip", "remoteaddress", "client_ip", "clientip", "ipaddress"},
+		"timestamp":      {"@timestamp", "timestamp", "time", "event.created", "event.start", "event.ingested", "winlog.time_created", "timecreated.systemtime", "system.timecreated.systemtime", "systemtime", "timecreated", "date", "datetime", "event_time", "eventtime", "generated", "created_at", "occurred_at"},
+		"event_id":       {"event.id", "event.code", "winlog.event_id", "system.eventid", "eventid", "event_code", "eventcode", "signature_id", "signatureid", "logid"},
+		"provider":       {"winlog.provider_name", "event.provider", "system.provider.name", "provider.name", "providername", "source_name", "sourcename", "service", "application"},
+		"host":           {"host.name", "observer.name", "system.computer", "computer", "hostname", "device_name", "devicename", "observername"},
+		"user":           {"user.name", "user.target.name", "user.effective.name", "winlog.user.name", "username", "account_name", "accountname", "subjectusername", "targetusername", "principal"},
+		"source_ip":      {"source.ip", "client.ip", "src.ip", "src_ip", "srcip", "sourceip", "remoteaddress", "client_ip", "clientip", "ipaddress"},
 		"destination_ip": {"destination.ip", "server.ip", "dst.ip", "dst_ip", "dstip", "destinationip", "remote_ip", "server_ip"},
-		"message": {"event.original", "event.message", "renderinginfo.message", "eventmessage", "rendereddescription", "description", "msg", "message_text", "event_description"},
-		"level": {"log.level", "event.severity", "winlog.level", "severity", "priority", "log_level", "loglevel", "levelname"},
+		"message":        {"event.original", "event.message", "renderinginfo.message", "eventmessage", "rendereddescription", "description", "msg", "message_text", "event_description"},
+		"level":          {"log.level", "event.severity", "winlog.level", "severity", "priority", "log_level", "loglevel", "levelname"},
 		// Keep actor and target identities separate. A single generic user field
 		// is not sufficient for audit events where the initiator modifies another account.
-		"actor_user": {"user.name", "user.effective.name", "user.domain", "winlog.event_data.subjectusername", "subjectusername", "subject_user", "actor.name", "actor.user.name", "initiated_by", "initiator"},
-		"target_user": {"user.target.name", "winlog.event_data.targetusername", "targetusername", "target_user", "targetaccountname", "membername", "object_user"},
-		"process_id": {"process.pid", "process.entity_id", "processid", "newprocessid", "pid", "process_id"},
-		"parent_process_id": {"process.parent.pid", "parentprocessid", "creatorprocessid", "ppid", "parent_process_id"},
-		"process_name": {"process.name", "process.executable", "process.image", "newprocessname", "image", "executable", "processname"},
+		"actor_user":          {"user.name", "user.effective.name", "user.domain", "winlog.event_data.subjectusername", "subjectusername", "subject_user", "actor.name", "actor.user.name", "initiated_by", "initiator"},
+		"target_user":         {"user.target.name", "winlog.event_data.targetusername", "targetusername", "target_user", "targetaccountname", "membername", "object_user"},
+		"process_id":          {"process.pid", "process.entity_id", "processid", "newprocessid", "pid", "process_id"},
+		"parent_process_id":   {"process.parent.pid", "parentprocessid", "creatorprocessid", "ppid", "parent_process_id"},
+		"process_name":        {"process.name", "process.executable", "process.image", "newprocessname", "image", "executable", "processname"},
 		"parent_process_name": {"process.parent.name", "process.parent.executable", "process.parent.image", "parentprocessname", "parentimage", "creatorprocessname"},
-		"command_line": {"process.command_line", "process.args", "commandline", "processcommandline", "cmdline"},
-		"source_port": {"source.port", "client.port", "src.port", "srcport", "src_port", "sourceport", "spt"},
-		"destination_port": {"destination.port", "server.port", "dst.port", "dstport", "dst_port", "destinationport", "dport", "dpt"},
-		"protocol": {"network.transport", "network.protocol", "protocol", "proto"},
-		"action": {"event.action", "event.type", "rule.name", "action", "act", "disposition"},
-		"outcome": {"event.outcome", "event.result", "outcome", "result", "status"},
-		"resource": {"cloud.resource.name", "resource.name", "resource_id", "resourceid", "objectname", "object_name", "targetresource"},
+		"command_line":        {"process.command_line", "process.args", "commandline", "processcommandline", "cmdline"},
+		"source_port":         {"source.port", "client.port", "src.port", "srcport", "src_port", "sourceport", "spt"},
+		"destination_port":    {"destination.port", "server.port", "dst.port", "dstport", "dst_port", "destinationport", "dport", "dpt"},
+		"protocol":            {"network.transport", "network.protocol", "protocol", "proto"},
+		"action":              {"event.action", "event.type", "rule.name", "action", "act", "disposition"},
+		"outcome":             {"event.outcome", "event.result", "outcome", "result", "status"},
+		"resource":            {"cloud.resource.name", "resource.name", "resource_id", "resourceid", "objectname", "object_name", "targetresource"},
 	}
 	for target, keys := range aliases {
 		if strings.TrimSpace(str(raw[target])) != "" {
@@ -169,6 +169,23 @@ func readStructuredXML(data []byte) ([]model.Event, bool, error) {
 				return nil, false, fmt.Errorf("parse XML log: %w", err)
 			}
 			break
+		}
+	}
+	for {
+		token, trailingErr := dec.Token()
+		if trailingErr == io.EOF {
+			break
+		}
+		if trailingErr != nil {
+			return nil, false, fmt.Errorf("parse XML log after root: %w", trailingErr)
+		}
+		switch value := token.(type) {
+		case xml.StartElement:
+			return nil, false, fmt.Errorf("parse XML log: multiple root elements")
+		case xml.CharData:
+			if strings.TrimSpace(string(value)) != "" {
+				return nil, false, fmt.Errorf("parse XML log: unexpected content after root element")
+			}
 		}
 	}
 	records := collectXMLRecords(root)

@@ -15,14 +15,15 @@ const processNetworkWindow = 2 * time.Minute
 const processParentWindow = 10 * time.Minute
 
 type processRecord struct {
-	index       int
-	at          time.Time
-	host        string
-	pid         string
-	parentPID   string
-	image       string
-	parentImage string
-	command     string
+	index         int
+	at            time.Time
+	host          string
+	pid           string
+	parentPID     string
+	image         string
+	parentImage   string
+	command       string
+	parentCommand string
 }
 
 func analyzeProcesses(events []model.Event) []model.Finding {
@@ -33,11 +34,12 @@ func analyzeProcesses(events []model.Event) []model.Finding {
 		}
 		r := processRecord{
 			index: i, at: event.Timestamp, host: strings.ToLower(strings.TrimSpace(event.Host)),
-			pid:         processField(event, "processid", "process_id", "newprocessid", "pid"),
-			parentPID:   processField(event, "parentprocessid", "parent_process_id", "creatorprocessid", "ppid"),
-			image:       processField(event, "newprocessname", "image", "processname", "process_path", "executable", "process", "exe"),
-			parentImage: processField(event, "parentprocessname", "parentimage", "creatorprocessname", "parent_process", "parent_exe"),
-			command:     processField(event, "commandline", "processcommandline", "process_command_line", "cmdline", "command_line"),
+			pid:           processField(event, "processid", "process_id", "newprocessid", "pid"),
+			parentPID:     processField(event, "parentprocessid", "parent_process_id", "creatorprocessid", "ppid"),
+			image:         processField(event, "newprocessname", "image", "processname", "process_path", "executable", "process", "exe"),
+			parentImage:   processField(event, "parentprocessname", "parentimage", "creatorprocessname", "parent_process", "parent_exe"),
+			command:       processField(event, "commandline", "processcommandline", "process_command_line", "cmdline", "command_line"),
+			parentCommand: processField(event, "parentcommandline", "parent_command_line", "parentprocesscommandline", "creatorcommandline"),
 		}
 		if r.image != "" {
 			records = append(records, r)
@@ -90,7 +92,7 @@ func analyzeProcesses(events []model.Event) []model.Finding {
 	findings := make([]model.Finding, 0)
 	for _, r := range records {
 		parent, child := processBaseName(r.parentImage), processBaseName(r.image)
-		if !suspiciousParentChild(parent, child) && !suspiciousLinuxDownload(parent, child, r.command) {
+		if !suspiciousParentChild(parent, child) && !suspiciousLinuxDownload(parent, child, r.command, r.parentCommand) {
 			continue
 		}
 		indexes := []int{r.index}
@@ -118,14 +120,15 @@ func processIdentityKey(host, pid string) string {
 	return strings.ToLower(strings.TrimSpace(host)) + "|" + canonicalPID(pid)
 }
 
-func suspiciousLinuxDownload(parent, child, command string) bool {
+func suspiciousLinuxDownload(parent, child, command, parentCommand string) bool {
 	shells := map[string]bool{"sh": true, "bash": true, "zsh": true, "dash": true, "fish": true}
 	downloader := map[string]bool{"curl": true, "wget": true, "nc": true, "ncat": true, "socat": true}
 	if !shells[parent] || !downloader[child] {
 		return false
 	}
 	command = strings.ToLower(command)
-	return containsAny(command, "http://", "https://") && containsAny(command, "| sh", "|sh", "| bash", "|bash", "/dev/tcp/", "--output /tmp", "-o /tmp", "--output /var/tmp", "-o /var/tmp")
+	combined := command + " " + strings.ToLower(parentCommand)
+	return containsAny(command, "http://", "https://") && containsAny(combined, "| sh", "|sh", "| bash", "|bash", "/dev/tcp/", "--output /tmp", "-o /tmp", "--output /var/tmp", "-o /var/tmp")
 }
 
 func isProcessCreation(e model.Event) bool {

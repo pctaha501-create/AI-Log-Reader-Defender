@@ -84,6 +84,12 @@ jobs:
         run: |
           "$BINARY_PATH" version
           "$BINARY_PATH" analyze --input testdata/sample-events.jsonl
+          "$BINARY_PATH" analyze --input testdata/sample-linux-audit.log --json > dist/linux-audit-smoke.json
+          grep -q 'process.suspicious-parent-child' dist/linux-audit-smoke.json
+          if [[ "${{ matrix.goos }}" == "darwin" ]]; then
+            "$BINARY_PATH" collect --since 1m --out dist/macos-collection-smoke.jsonl
+            "$BINARY_PATH" analyze --input dist/macos-collection-smoke.jsonl
+          fi
       - name: Upload executable artifact
         uses: actions/upload-artifact@v4
         with:

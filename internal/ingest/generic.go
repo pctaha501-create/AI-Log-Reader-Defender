@@ -18,10 +18,16 @@ const maxAutoInputBytes = 64 << 20
 // before line-oriented fallbacks; unknown text is always retained verbatim.
 func readAuto(r io.Reader) ([]model.Event, error) {
 	data, err := io.ReadAll(io.LimitReader(r, maxAutoInputBytes+1))
-	if err != nil { return nil, err }
-	if len(data) > maxAutoInputBytes { return nil, fmt.Errorf("automatic input exceeds %d MiB limit", maxAutoInputBytes>>20) }
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxAutoInputBytes {
+		return nil, fmt.Errorf("automatic input exceeds %d MiB limit", maxAutoInputBytes>>20)
+	}
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf}))
-	if len(trimmed) == 0 { return nil, nil }
+	if len(trimmed) == 0 {
+		return nil, nil
+	}
 	first := string(trimmed)
 	switch {
 	case strings.HasPrefix(first, "type=") && strings.Contains(first, "msg=audit("):
@@ -32,10 +38,16 @@ func readAuto(r io.Reader) ([]model.Event, error) {
 		if strings.HasPrefix(first, "{") && hasTrailingJSONValue(trimmed) {
 			return ReadJSONL(bytes.NewReader(data))
 		}
-		if events, ok, err := readStructuredJSON(trimmed); ok || err != nil { return events, err }
-		if strings.HasPrefix(first, "{") { return ReadJSONL(bytes.NewReader(data)) }
+		if events, ok, err := readStructuredJSON(trimmed); ok || err != nil {
+			return events, err
+		}
+		if strings.HasPrefix(first, "{") {
+			return ReadJSONL(bytes.NewReader(data))
+		}
 	case strings.HasPrefix(first, "<"):
-		if events, ok, err := readStructuredXML(trimmed); ok || err != nil { return events, err }
+		if events, ok, err := readStructuredXML(trimmed); ok || err != nil {
+			return events, err
+		}
 	case strings.HasPrefix(first, "CEF:"):
 		return readCEF(bytes.NewReader(data))
 	case strings.HasPrefix(first, "LEEF:"):
@@ -53,7 +65,9 @@ func readAuto(r io.Reader) ([]model.Event, error) {
 func hasTrailingJSONValue(data []byte) bool {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	var first any
-	if err := dec.Decode(&first); err != nil { return false }
+	if err := dec.Decode(&first); err != nil {
+		return false
+	}
 	var second any
 	return dec.Decode(&second) != io.EOF
 }
@@ -61,7 +75,9 @@ func hasTrailingJSONValue(data []byte) bool {
 func looksLikeCSVHeader(line string) bool {
 	l := strings.ToLower(line)
 	for _, hint := range []string{"timestamp", "time", "date", "message", "event", "src", "source", "host", "severity", "action", "eventid", "computer", "provider"} {
-		if strings.Contains(l, hint) { return true }
+		if strings.Contains(l, hint) {
+			return true
+		}
 	}
 	return false
 }
@@ -73,20 +89,32 @@ func readDelimited(r io.Reader, delimiter rune) ([]model.Event, error) {
 	cr.Comma = delimiter
 	cr.FieldsPerRecord = -1
 	header, err := cr.Read()
-	if err != nil { return nil, fmt.Errorf("delimited header: %w", err) }
-	for i := range header { header[i] = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(header[i], "\uFEFF"))) }
+	if err != nil {
+		return nil, fmt.Errorf("delimited header: %w", err)
+	}
+	for i := range header {
+		header[i] = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(header[i], "\uFEFF")))
+	}
 	var events []model.Event
 	for line := 2; ; line++ {
 		row, err := cr.Read()
-		if err == io.EOF { break }
-		if err != nil { return nil, fmt.Errorf("delimited line %d: %w", line, err) }
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("delimited line %d: %w", line, err)
+		}
 		raw := map[string]any{"source": "delimited"}
 		fields := make(map[string]string)
 		for i, value := range row {
-			if i < len(header) && header[i] != "" { raw[header[i]] = strings.TrimSpace(value); fields[header[i]] = strings.TrimSpace(value) }
+			if i < len(header) && header[i] != "" {
+				raw[header[i]] = strings.TrimSpace(value)
+				fields[header[i]] = strings.TrimSpace(value)
+			}
 			raw[fmt.Sprintf("column_%d", i+1)] = value
 		}
 		mapNetworkAliases(raw, fields)
+		applyCommonAliases(raw)
 		raw["raw_delimited_fields"] = row
 		events = append(events, normalize(raw))
 	}
@@ -99,13 +127,19 @@ func readGeneric(r io.Reader) ([]model.Event, error) {
 	var events []model.Event
 	for line := 1; s.Scan(); line++ {
 		text := strings.TrimSpace(strings.TrimPrefix(s.Text(), "\uFEFF"))
-		if text == "" { continue }
+		if text == "" {
+			continue
+		}
 		fields := parseKeyValues(text)
 		raw := map[string]any{"source": "generic-text", "message": text, "raw_line": text, "line_number": line}
-		for key, value := range fields { raw[key] = value }
+		for key, value := range fields {
+			raw[key] = value
+		}
 		mapNetworkAliases(raw, fields)
 		events = append(events, normalize(raw))
 	}
-	if err := s.Err(); err != nil { return nil, fmt.Errorf("read generic text: %w", err) }
+	if err := s.Err(); err != nil {
+		return nil, fmt.Errorf("read generic text: %w", err)
+	}
 	return events, nil
 }

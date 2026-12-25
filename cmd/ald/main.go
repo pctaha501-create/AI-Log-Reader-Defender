@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -164,23 +165,79 @@ func runCollect(args []string) {
 	if err != nil || d <= 0 {
 		fatal(fmt.Errorf("invalid --since duration: %q", *since))
 	}
-	f, err := os.OpenFile(*out, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
+	count, err := collectAtomically(*out, d)
 	if err != nil {
 		fatal(err)
 	}
-	if err := f.Chmod(0600); err != nil {
-		_ = f.Close()
-		fatal(err)
+	fmt.Printf("Collected %d records from %s into %s\n", count, collector.Platform(), *out)
+}
+
+// collectAtomically never truncates the previous output when collection fails.
+func collectAtomically(path string, since time.Duration) (int, error) {
+	dir := filepath.Dir(path)
+	tmp, err := os.CreateTemp(dir, ".ald-collect-*.tmp")
+	if err != nil {
+		return 0, err
 	}
-	count, collectErr := collector.Collect(f, d)
-	closeErr := f.Close()
+	tmpName := tmp.Name()
+	cleanup := func() { _ = os.Remove(tmpName) }
+	if err := tmp.Chmod(0600); err != nil {
+		_ = tmp.Close()
+		cleanup()
+		return 0, err
+	}
+	count, collectErr := collector.Collect(tmp, since)
+	if collectErr == nil {
+		collectErr = tmp.Sync()
+	}
+	closeErr := tmp.Close()
 	if collectErr != nil {
-		fatal(collectErr)
+		cleanup()
+		return 0, collectErr
 	}
 	if closeErr != nil {
-		fatal(closeErr)
+		cleanup()
+		return 0, closeErr
 	}
-	fmt.Printf("Collected %d records from %s into %s\n", count, collector.Platform(), *out)
+
+	// Windows does not replace an existing destination with os.Rename. Move
+	// the old file aside first and restore it if installing the new file fails.
+	backup := ""
+	if _, statErr := os.Stat(path); statErr == nil {
+		b, createErr := os.CreateTemp(dir, ".ald-collect-backup-*")
+		if createErr != nil {
+			cleanup()
+			return 0, createErr
+		}
+		backup = b.Name()
+		if closeErr := b.Close(); closeErr != nil {
+			_ = os.Remove(backup)
+			cleanup()
+			return 0, closeErr
+		}
+		if removeErr := os.Remove(backup); removeErr != nil {
+			cleanup()
+			return 0, removeErr
+		}
+		if renameErr := os.Rename(path, backup); renameErr != nil {
+			cleanup()
+			return 0, renameErr
+		}
+	} else if !os.IsNotExist(statErr) {
+		cleanup()
+		return 0, statErr
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		if backup != "" {
+			_ = os.Rename(backup, path)
+		}
+		cleanup()
+		return 0, err
+	}
+	if backup != "" {
+		_ = os.Remove(backup)
+	}
+	return count, nil
 }
 
 func runListen(args []string) {

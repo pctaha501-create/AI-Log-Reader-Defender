@@ -39,10 +39,13 @@ func Collect(w io.Writer, since time.Duration) (int, error) {
 	var records []Record
 	ctx, cancel := context.WithTimeout(context.Background(), journalCommandTimeout)
 	cmd := exec.CommandContext(ctx, "journalctl", "--since", sinceArg(since), "--output=json", "--no-pager", "--lines", fmt.Sprint(maxJournalRecords))
-	out, journalErr := cmd.Output()
+	var output limitedOutput
+	output.limit = maxCollectorCommandOutputBytes
+	cmd.Stdout = &output
+	journalErr := cmd.Run()
 	cancel()
 	if journalErr == nil {
-		s := bufio.NewScanner(bytes.NewReader(out))
+		s := bufio.NewScanner(bytes.NewReader(output.Bytes()))
 		s.Buffer(make([]byte, 64*1024), 8*1024*1024)
 		for s.Scan() {
 			var m map[string]any

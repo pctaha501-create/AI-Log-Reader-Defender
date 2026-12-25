@@ -112,3 +112,10 @@ func TestValidateAddressAllowsLoopbackWithoutToken(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildRowsRecognizesProcessNameAliases(t *testing.T) {
+	processes, _ := buildRows([]model.Event{{Raw: map[string]any{"process_name": "/usr/bin/curl", "parent_process_name": "/usr/bin/bash"}}})
+	if len(processes) != 1 || processes[0].Image != "/usr/bin/curl" || processes[0].Parent != "/usr/bin/bash" {
+		t.Fatalf("process aliases missing from dashboard rows: %#v", processes)
+	}
+}

@@ -87,7 +87,7 @@ func AnalyzeWithOptions(events []model.Event, opts Options) model.Report {
 	r.Findings = append(r.Findings, correlate(events)...)
 	r.Findings = append(r.Findings, analyzeAdvancedCorrelation(events)...)
 	r.Findings = append(r.Findings, analyzeNetwork(events)...)
-	r.Findings = append(r.Findings, analyzeProcesses(events)... )
+	r.Findings = append(r.Findings, analyzeProcesses(events)...)
 	r.Findings = append(r.Findings, analyzeBehavior(events)...)
 	r.Findings = append(r.Findings, analyzeVendorAdapters(events)...)
 	r.Findings = append(r.Findings, analyzeGenericSecurity(events)...)
@@ -193,6 +193,7 @@ func correlate(events []model.Event) []model.Finding {
 			elevated = append(elevated, i)
 		}
 	}
+	findings := make([]model.Finding, 0)
 	for _, a := range created {
 		for _, b := range elevated {
 			if b <= a || b-a > 100 || !sameAccountContext(events[a], events[b]) {
@@ -203,10 +204,10 @@ func correlate(events []model.Event) []model.Finding {
 				continue
 			}
 			evidence := []string{eventEvidence(events[a]), eventEvidence(events[b])}
-			return []model.Finding{finding("correlation.account-created-then-privileged", "high", "Account creation followed by privilege change", "A newly created account was followed by a privileged-group change for the same account on the same host (when host data is available), within 100 input events. Confirm the actor and authorization.", []int{a, b}, evidence)}
+			findings = append(findings, finding("correlation.account-created-then-privileged", "high", "Account creation followed by privilege change", "A newly created account was followed by a privileged-group change for the same account on the same host (when host data is available), within 100 input events. Confirm the actor and authorization.", []int{a, b}, evidence))
 		}
 	}
-	return nil
+	return findings
 }
 
 func sameAccountContext(created, elevated model.Event) bool {

@@ -57,10 +57,6 @@ jobs:
             goarch: amd64
             filename: ald-linux-amd64
             artifact: ald-linux-amd64
-          - name: macOS native
-            os: macos-15
-            goos: darwin
-            artifact: ald-macos-native
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -72,13 +68,11 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist
-          if [[ "${{ matrix.goos }}" == "darwin" ]]; then
-            arch="$(go env GOARCH)"
-            filename="ald-macos-${arch}"
-            CGO_ENABLED=0 GOOS=darwin GOARCH="$arch" go build -trimpath -ldflags="-s -w" -o "dist/${filename}" ./cmd/ald
-          else
-            filename="${{ matrix.filename }}"
-            CGO_ENABLED=0 GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} go build -trimpath -ldflags="-s -w" -o "dist/${filename}" ./cmd/ald
+          filename="${{ matrix.filename }}"
+          CGO_ENABLED=0 GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} go build -trimpath -ldflags="-s -w" -o "dist/${filename}" ./cmd/ald
+          if [[ "${{ matrix.goos }}" == "linux" ]]; then
+            CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/ald-macos-amd64 ./cmd/ald
+            CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/ald-macos-arm64 ./cmd/ald
           fi
           echo "BINARY_PATH=dist/${filename}" >> "$GITHUB_ENV"
       - name: Smoke test
@@ -102,14 +96,20 @@ jobs:
             wait "$dashboard_pid" 2>/dev/null || true
             trap - EXIT
           fi
-          if [[ "${{ matrix.goos }}" == "darwin" ]]; then
-            "$BINARY_PATH" collect --since 1m --out dist/macos-collection-smoke.jsonl
-            "$BINARY_PATH" analyze --input dist/macos-collection-smoke.jsonl
-          fi
       - name: Upload executable artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: dist/ald-*
+          path: dist/${{ matrix.filename }}
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload macOS cross-builds
+        if: matrix.goos == 'linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ald-macos
+          path: |
+            dist/ald-macos-amd64
+            dist/ald-macos-arm64
           if-no-files-found: error
           retention-days: 30

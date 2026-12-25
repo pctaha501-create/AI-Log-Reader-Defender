@@ -32,7 +32,7 @@ Proprietary or binary exports require a documented adapter or sanitized sample-b
 
 ## Download
 
-Open the latest successful GitHub Actions run and download `ald-windows-amd64`, `ald-linux-amd64`, or `ald-macos-native`. Tagged releases publish Windows, Linux, and macOS (Intel + Apple Silicon) binaries with SHA-256 checksums.
+Open the latest successful GitHub Actions run and download `ald-windows-amd64`, `ald-linux-amd64`, or `ald-macos` (contains Intel and Apple Silicon binaries). Tagged releases publish Windows, Linux, and macOS (Intel + Apple Silicon) binaries with SHA-256 checksums.
 
 ## Windows
 

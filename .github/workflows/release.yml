@@ -19,7 +19,7 @@ jobs:
           cache: false
       - name: Verify source
         run: |
-          test -z "$(gofmt -l cmd/ald/main.go internal/analysis/process.go internal/analysis/process_test.go internal/collector/platform_linux.go internal/collector/platform_linux_test.go internal/collector/platform_unsupported.go internal/collector/platform_darwin.go internal/collector/unified_log.go internal/collector/unified_log_test.go internal/ingest/audit.go internal/ingest/audit_test.go internal/ingest/formats.go internal/ingest/jsonl.go internal/ingest/jsonl_test.go)"
+          test -z "$(gofmt -l cmd/ald/main.go internal/analysis/process.go internal/analysis/process_test.go internal/collector/platform_linux.go internal/collector/platform_linux_test.go internal/collector/platform_unsupported.go internal/collector/platform_darwin.go internal/collector/unified_log.go internal/collector/unified_log_test.go internal/ingest/audit.go internal/ingest/audit_test.go internal/ingest/formats.go internal/ingest/jsonl.go internal/ingest/jsonl_test.go internal/dashboard/dashboard.go internal/dashboard/platform.go internal/dashboard/dashboard_test.go)"
           go test -race ./...
           go vet ./...
       - name: Build Windows, Linux, and macOS binaries

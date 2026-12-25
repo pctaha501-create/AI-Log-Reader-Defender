@@ -88,6 +88,20 @@ jobs:
           "$BINARY_PATH" analyze --input testdata/sample-events.jsonl
           "$BINARY_PATH" analyze --input testdata/sample-linux-audit.log --json > dist/linux-audit-smoke.json
           grep -q 'process.suspicious-parent-child' dist/linux-audit-smoke.json
+          if [[ "${{ matrix.goos }}" != "windows" ]]; then
+            "$BINARY_PATH" dashboard --input testdata/sample-events.jsonl --addr 127.0.0.1:18765 --refresh 1s > dist/dashboard.log 2>&1 &
+            dashboard_pid=$!
+            trap 'kill "$dashboard_pid" 2>/dev/null || true' EXIT
+            for attempt in $(seq 1 30); do
+              if curl -fsS http://127.0.0.1:18765/api/status > dist/dashboard-status.json; then break; fi
+              sleep 0.25
+            done
+            curl -fsS http://127.0.0.1:18765/ | grep -q 'SECURITY OPERATIONS CENTER'
+            grep -q '"event_count":7' dist/dashboard-status.json
+            kill "$dashboard_pid" 2>/dev/null || true
+            wait "$dashboard_pid" 2>/dev/null || true
+            trap - EXIT
+          fi
           if [[ "${{ matrix.goos }}" == "darwin" ]]; then
             "$BINARY_PATH" collect --since 1m --out dist/macos-collection-smoke.jsonl
             "$BINARY_PATH" analyze --input dist/macos-collection-smoke.jsonl

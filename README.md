@@ -25,13 +25,14 @@ This is an embedded, explainable rules-and-statistics engine, **not a large lang
 - Windows event collection from Security, System, Application, Defender, Windows Firewall and PowerShell channels.
 - Linux journald plus recent common authentication, system, kernel, UFW and audit log files when readable; Linux Audit records sharing a serial are assembled into one event.
 - macOS Apple Unified Logging through the native `log show` command, with original JSON fields preserved.
+- Embedded red/black local dashboard with Overview, Events, Findings, Processes, Network, and Settings pages; one-second polling and local network-link/offline indicators.
 - GitHub Actions race tests, static analysis, and Windows/Linux/macOS build and smoke tests. CI uploads downloadable binaries for each supported runner architecture.
 
 Proprietary or binary exports require a documented adapter or sanitized sample-based validation. An unmanaged Ethernet hub/switch usually produces no security logs. SNMP telemetry/traps are not Syslog and are not collected by this listener.
 
 ## Download
 
-Open the latest successful GitHub Actions run and download `ald-windows-amd64`, `ald-linux-amd64`, or `ald-macos-arm64`. Tagged releases publish Windows, Linux, and macOS (Intel + Apple Silicon) binaries with SHA-256 checksums.
+Open the latest successful GitHub Actions run and download `ald-windows-amd64`, `ald-linux-amd64`, or `ald-macos-native`. Tagged releases publish Windows, Linux, and macOS (Intel + Apple Silicon) binaries with SHA-256 checksums.
 
 ## Windows
 
@@ -50,6 +51,14 @@ Some event channels require an elevated terminal or appropriate local permission
     ./ald-linux-amd64 collect --since 1h --out ./events.jsonl
 
 The collector uses journalctl and recent common log files when readable. Linux Audit records with a shared serial are grouped before they are written to JSONL. File-based collection uses file modification time as a coarse lookback filter; exact per-event timestamps remain in the original log lines.
+
+## Local dashboard
+
+    ./ald-linux-amd64 dashboard --input events.jsonl --addr 127.0.0.1:8080 --refresh 1s
+
+Open `http://127.0.0.1:8080`. The embedded dashboard has Overview, Events, Findings, Processes, Network, and Settings pages and refreshes the UI every second. It watches the selected JSONL/log input for changes, performs analysis locally, and shows the network-interface link state separately from its always-local/offline data mode. It does not claim that a link-up interface guarantees internet access.
+
+Loopback is the default. For LAN access, supply an address and a long token, for example `--addr 0.0.0.0:8080 --token <at-least-16-character-secret>`. The API requires `Authorization: Bearer <token>`; enter that token in the dashboard Settings page. Prefer a trusted LAN or authenticated reverse proxy; do not expose the dashboard directly to the public internet.
 
 ## macOS
 

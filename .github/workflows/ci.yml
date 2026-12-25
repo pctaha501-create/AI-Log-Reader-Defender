@@ -55,12 +55,10 @@ jobs:
             goarch: amd64
             filename: ald-linux-amd64
             artifact: ald-linux-amd64
-          - name: macOS Apple Silicon
+          - name: macOS native
             os: macos-latest
             goos: darwin
-            goarch: arm64
-            filename: ald-macos-arm64
-            artifact: ald-macos-arm64
+            artifact: ald-macos-native
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -72,16 +70,24 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist
-          CGO_ENABLED=0 GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} go build -trimpath -ldflags="-s -w" -o "dist/${{ matrix.filename }}" ./cmd/ald
+          if [[ "${{ matrix.goos }}" == "darwin" ]]; then
+            arch="$(go env GOARCH)"
+            filename="ald-macos-${arch}"
+            CGO_ENABLED=0 GOOS=darwin GOARCH="$arch" go build -trimpath -ldflags="-s -w" -o "dist/${filename}" ./cmd/ald
+          else
+            filename="${{ matrix.filename }}"
+            CGO_ENABLED=0 GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} go build -trimpath -ldflags="-s -w" -o "dist/${filename}" ./cmd/ald
+          fi
+          echo "BINARY_PATH=dist/${filename}" >> "$GITHUB_ENV"
       - name: Smoke test
         shell: bash
         run: |
-          ./dist/${{ matrix.filename }} version
-          ./dist/${{ matrix.filename }} analyze --input testdata/sample-events.jsonl
+          "$BINARY_PATH" version
+          "$BINARY_PATH" analyze --input testdata/sample-events.jsonl
       - name: Upload executable artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: dist/${{ matrix.filename }}
+          path: dist/ald-*
           if-no-files-found: error
           retention-days: 30

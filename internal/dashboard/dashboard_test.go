@@ -119,3 +119,31 @@ func TestBuildRowsRecognizesProcessNameAliases(t *testing.T) {
 		t.Fatalf("process aliases missing from dashboard rows: %#v", processes)
 	}
 }
+
+func TestDashboardEmptyCollectionsReturnArrays(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "events.jsonl")
+	writeEvents(t, path, nil)
+	s, err := NewServer(path, time.Hour, "", "127.0.0.1:0", "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+
+	for _, endpoint := range []string{"/api/processes", "/api/network"} {
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, endpoint, nil))
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s returned %d: %s", endpoint, w.Code, w.Body.String())
+		}
+		var response struct {
+			Items []json.RawMessage `json:"items"`
+			Total int               `json:"total"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil {
+			t.Fatalf("decode %s response: %v", endpoint, err)
+		}
+		if response.Items == nil || len(response.Items) != 0 || response.Total != 0 {
+			t.Fatalf("%s should return an empty array and zero total; got %#v", endpoint, response)
+		}
+	}
+}

@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27.x'
@@ -23,7 +25,7 @@ jobs:
           BEFORE_SHA: ${{ github.event.before }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
-            git fetch origin "$GITHUB_BASE_REF" --depth=1
+            git fetch origin "$GITHUB_BASE_REF"
             changed=$(git diff --name-only "origin/$GITHUB_BASE_REF"...HEAD -- '*.go')
           else
             changed=$(git diff --name-only "$BEFORE_SHA" "$GITHUB_SHA" -- '*.go')

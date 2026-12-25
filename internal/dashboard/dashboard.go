@@ -339,7 +339,7 @@ func (s *Server) apiProcesses(w http.ResponseWriter, r *http.Request) {
 	}
 	limit, offset := page(r)
 	s.mu.RLock()
-	rows := append([]ProcessRow(nil), s.data.processes...)
+	rows := append([]ProcessRow{}, s.data.processes...)
 	s.mu.RUnlock()
 	total := len(rows)
 	if offset > total {
@@ -357,7 +357,7 @@ func (s *Server) apiNetwork(w http.ResponseWriter, r *http.Request) {
 	}
 	limit, offset := page(r)
 	s.mu.RLock()
-	rows := append([]NetworkRow(nil), s.data.network...)
+	rows := append([]NetworkRow{}, s.data.network...)
 	s.mu.RUnlock()
 	total := len(rows)
 	if offset > total {

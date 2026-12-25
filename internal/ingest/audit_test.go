@@ -23,7 +23,7 @@ func TestReadLinuxAuditGroupsRecordsBySerial(t *testing.T) {
 	if first.User != "1000" || first.Message != "/usr/bin/id syscall=59 success=yes" { t.Fatalf("unexpected normalized fields: %#v", first) }
 	if first.Timestamp.UTC() != time.Unix(1735689600, 125000000).UTC() { t.Fatalf("unexpected timestamp: %s", first.Timestamp) }
 	if first.Raw["ppid"] != "100" || first.Raw["pid"] != "120" { t.Fatalf("process fields missing: %#v", first.Raw) }
-	if first.Raw["command_line"] != "-u" { t.Fatalf("EXECVE args should replace SYSCALL args: %#v", first.Raw["command_line"]) }
+	if first.Raw["command_line"] != "id -u" { t.Fatalf("EXECVE args were not reconstructed: %#v", first.Raw["command_line"]) }
 	if got := first.Raw["audit_record_types"]; !reflect.DeepEqual(got, []string{"SYSCALL", "EXECVE", "CWD", "PATH"}) { t.Fatalf("record types: %#v", got) }
 	if got := first.Raw["audit_paths"]; !reflect.DeepEqual(got, []string{"/usr/bin/id"}) { t.Fatalf("paths: %#v", got) }
 	if events[1].EventID != "audit:42" { t.Fatalf("different serials were merged: %#v", events) }

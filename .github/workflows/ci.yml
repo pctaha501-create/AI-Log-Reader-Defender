@@ -24,11 +24,12 @@ jobs:
         env:
           BEFORE_SHA: ${{ github.event.before }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
-            git fetch origin "$GITHUB_BASE_REF"
-            changed=$(git diff --name-only "origin/$GITHUB_BASE_REF"...HEAD -- '*.go')
-          else
+          if [[ "$GITHUB_EVENT_NAME" == "push" && -n "$BEFORE_SHA" ]]; then
             changed=$(git diff --name-only "$BEFORE_SHA" "$GITHUB_SHA" -- '*.go')
+          else
+            base_ref="${GITHUB_BASE_REF:-main}"
+            git fetch origin "$base_ref"
+            changed=$(git diff --name-only "origin/$base_ref"...HEAD -- '*.go')
           fi
           if [[ -n "$changed" ]]; then
             unformatted=$(printf '%s\n' "$changed" | xargs -r gofmt -l)

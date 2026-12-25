@@ -3,6 +3,7 @@
 package collector
 
 import (
+	"bytes"
 	"context"
 	"encoding/xml"
 	"fmt"
@@ -50,13 +51,16 @@ func Collect(w io.Writer, since time.Duration) (int, error) {
 	for _, channel := range windowsEventChannels {
 		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 		cmd := exec.CommandContext(ctx, "wevtutil.exe", "qe", channel, "/rd:true", fmt.Sprintf("/c:%d", windowsEventsPerChannel), "/f:xml")
-		out, err := cmd.Output()
+		var output limitedOutput
+		output.limit = maxCollectorCommandOutputBytes
+		cmd.Stdout = &output
+		err := cmd.Run()
 		cancel()
 		if err != nil {
 			failures = append(failures, channel+": "+err.Error())
 			continue
 		}
-		decoder := xml.NewDecoder(strings.NewReader(string(out)))
+		decoder := xml.NewDecoder(bytes.NewReader(output.Bytes()))
 		for {
 			token, tokenErr := decoder.Token()
 			if tokenErr == io.EOF { break }

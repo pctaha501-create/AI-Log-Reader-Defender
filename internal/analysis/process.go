@@ -130,14 +130,18 @@ func suspiciousLinuxDownload(parent, child, command string) bool {
 
 func isProcessCreation(e model.Event) bool {
 	id := strings.TrimSpace(e.EventID)
-	if id == "1" || id == "4688" || strings.EqualFold(id, "EXECVE") || strings.EqualFold(id, "SYSCALL") {
-		return true
-	}
+	if id == "1" { return isSysmonEvent(e) }
+	if id == "4688" || strings.EqualFold(id, "EXECVE") || strings.EqualFold(id, "SYSCALL") { return true }
 	if hasAuditRecordType(e.Raw, "EXECVE") {
 		return true
 	}
 	s := strings.ToLower(e.Source + " " + e.Provider + " " + e.Message)
 	return containsAny(s, "process creation", "process started", "audit execve")
+}
+
+
+func isSysmonEvent(e model.Event) bool {
+	return strings.Contains(strings.ToLower(e.Provider+" "+e.Source), "sysmon")
 }
 
 func hasAuditRecordType(raw map[string]any, wanted string) bool {
@@ -215,9 +219,8 @@ func suspiciousParentChild(parent, child string) bool {
 
 func isProcessNetworkEvent(e model.Event) bool {
 	id := strings.TrimSpace(e.EventID)
-	if id == "5156" || id == "3" {
-		return true
-	}
+	if id == "3" { return isSysmonEvent(e) }
+	if id == "5156" { return strings.Contains(strings.ToLower(e.Provider+" "+e.Source), "security-auditing") || strings.EqualFold(e.Source, "Security") }
 	s := strings.ToLower(e.Source + " " + e.Provider + " " + e.Message)
 	return containsAny(s, "network connection", "firewall allowed", "connection permitted")
 }

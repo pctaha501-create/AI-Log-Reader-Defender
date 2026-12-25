@@ -22,9 +22,11 @@ type firewallEvent struct {
 	port string
 }
 
+type firewallGroup struct { host, source, destination string }
+
 func analyzeNetwork(events []model.Event) []model.Finding {
 	findings := make([]model.Finding, 0)
-	blocked := make(map[string][]firewallEvent)
+	blocked := make(map[firewallGroup][]firewallEvent)
 	for i, e := range events {
 		msg := strings.ToLower(e.Message)
 		id := strings.TrimSpace(e.EventID)
@@ -52,15 +54,20 @@ func analyzeNetwork(events []model.Event) []model.Finding {
 		if port == "" {
 			port = "-"
 		}
-		blocked[src] = append(blocked[src], firewallEvent{i, e.Timestamp, port})
+		group := firewallGroup{host: strings.ToLower(strings.TrimSpace(e.Host)), source: src, destination: networkField(e, "destination_ip", "dst", "dst_ip", "dstip")}
+		blocked[group] = append(blocked[group], firewallEvent{i, e.Timestamp, port})
 	}
-	sources := make([]string, 0, len(blocked))
-	for src := range blocked {
-		sources = append(sources, src)
-	}
-	sort.Strings(sources)
-	for _, src := range sources {
-		items := blocked[src]
+	groups := make([]firewallGroup, 0, len(blocked))
+	for group := range blocked { groups = append(groups, group) }
+	sort.Slice(groups, func(i, j int) bool {
+		a, b := groups[i], groups[j]
+		if a.host != b.host { return a.host < b.host }
+		if a.source != b.source { return a.source < b.source }
+		return a.destination < b.destination
+	})
+	for _, group := range groups {
+		src := group.source
+		items := blocked[group]
 		sort.SliceStable(items, func(i, j int) bool {
 			if items[i].at.IsZero() { return false }
 			if items[j].at.IsZero() { return true }
@@ -76,14 +83,14 @@ func analyzeNetwork(events []model.Event) []model.Finding {
 				ports[items[right].port] = true
 				right++
 			}
-			if right-left > len(best) {
+			if len(ports) > len(bestPorts) || (len(ports) == len(bestPorts) && right-left > len(best)) {
 				best = best[:0]
 				bestPorts = ports
 				for _, item := range items[left:right] { best = append(best, item.index) }
 			}
 		}
 		if len(best) >= firewallScanThreshold && len(bestPorts) >= 5 {
-			findings = append(findings, finding("firewall.port-scan-suspected", "high", "Possible port scan blocked by firewall", fmt.Sprintf("%d blocked connection attempts from %s targeted %d distinct destination ports within five minutes.", len(best), src, len(bestPorts)), best, []string{fmt.Sprintf("source_ip=%s; distinct_destination_ports=%d", src, len(bestPorts))}))
+			findings = append(findings, finding("firewall.port-scan-suspected", "high", "Possible port scan blocked by firewall", fmt.Sprintf("%d blocked connection attempts from %s targeted %d distinct destination ports within five minutes.", len(best), src, len(bestPorts)), best, []string{fmt.Sprintf("source_ip=%s; host=%s; destination_ip=%s; distinct_destination_ports=%d", src, group.host, group.destination, len(bestPorts))}))
 		} else if len(best) >= 20 {
 			findings = append(findings, finding("firewall.repeated-blocks", "medium", "Repeated firewall blocks from one source", fmt.Sprintf("%d blocked connection attempts from %s were recorded within five minutes. This may be scanning, misconfiguration, or normal noisy traffic.", len(best), src), best, []string{fmt.Sprintf("source_ip=%s", src)}))
 		}

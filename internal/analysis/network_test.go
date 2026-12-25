@@ -33,3 +33,14 @@ func TestFirewallDetectsDisabledProtection(t *testing.T) {
 	for _, f := range report.Findings { if f.RuleID == "firewall.protection-disabled" && f.Severity == "critical" { return } }
 	t.Fatalf("expected critical firewall-disabled finding: %#v", report.Findings)
 }
+
+func TestFirewallPortScanDoesNotMergeHostsOrDestinations(t *testing.T) {
+	now := time.Now().UTC()
+	events := make([]model.Event, 0, 10)
+	for i := 0; i < 10; i++ {
+		dst := "192.0.2.10"
+		if i%2 == 1 { dst = "192.0.2.11" }
+		events = append(events, model.Event{Host:"host-a",Source:"syslog",Provider:"kernel",Message:fmt.Sprintf("[UFW BLOCK] SRC=203.0.113.9 DST=%s PROTO=TCP DPT=%d", dst, 20+i),Timestamp:now.Add(time.Duration(i)*time.Second)})
+	}
+	if hasRule(Analyze(events), "firewall.port-scan-suspected") { t.Fatal("traffic split across destination hosts must not be merged into one scan") }
+}

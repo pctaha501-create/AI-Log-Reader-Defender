@@ -405,9 +405,9 @@ func buildRows(events []model.Event) ([]ProcessRow, []NetworkRow) {
 	network := make([]NetworkRow, 0)
 	for _, e := range events {
 		pid := rawString(e.Raw, "pid", "process_id", "ProcessId", "ProcessID")
-		image := rawString(e.Raw, "image", "exe", "Image", "NewProcessName", "process")
+		image := rawString(e.Raw, "image", "exe", "Image", "NewProcessName", "process_name", "processname", "process")
 		if pid != "" || image != "" {
-			processes = append(processes, ProcessRow{Timestamp: e.Timestamp, Host: e.Host, PID: pid, ParentPID: rawString(e.Raw, "ppid", "parent_process_id", "ParentProcessId"), Image: image, Parent: rawString(e.Raw, "parentimage", "parent_process", "ParentProcessName"), Command: rawString(e.Raw, "command_line", "CommandLine", "cmdline"), User: e.User, EventID: e.EventID})
+			processes = append(processes, ProcessRow{Timestamp: e.Timestamp, Host: e.Host, PID: pid, ParentPID: rawString(e.Raw, "ppid", "parent_process_id", "ParentProcessId"), Image: image, Parent: rawString(e.Raw, "parentimage", "parent_process", "ParentProcessName", "parent_process_name", "parentprocessname"), Command: rawString(e.Raw, "command_line", "CommandLine", "cmdline"), User: e.User, EventID: e.EventID})
 		}
 		src := firstNonEmpty(e.SourceIP, rawString(e.Raw, "source_ip", "src_ip", "SourceAddress", "src"))
 		dst := rawString(e.Raw, "destination_ip", "dst_ip", "DestAddress", "dst", "destinationip")

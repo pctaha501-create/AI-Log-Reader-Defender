@@ -24,12 +24,11 @@ func readAuto(r io.Reader) ([]model.Event, error) {
 	if len(trimmed) == 0 { return nil, nil }
 	first := string(trimmed)
 	switch {
+	case strings.HasPrefix(first, "type=") && strings.Contains(first, "msg=audit("):
+		return readLinuxAudit(bytes.NewReader(data))
 	case len(first) > 2 && first[0] == '<' && first[1] >= '0' && first[1] <= '9':
 		return readSyslog(bytes.NewReader(data))
 	case strings.HasPrefix(first, "[") || strings.HasPrefix(first, "{"):
-		// A JSON decoder accepts the first value and leaves subsequent values
-		// unread. Detect trailing JSONL records before treating an object as a
-		// complete structured document.
 		if strings.HasPrefix(first, "{") && hasTrailingJSONValue(trimmed) {
 			return ReadJSONL(bytes.NewReader(data))
 		}
@@ -51,9 +50,6 @@ func readAuto(r io.Reader) ([]model.Event, error) {
 	return readGeneric(bytes.NewReader(data))
 }
 
-// hasTrailingJSONValue reports whether a second JSON value (or malformed
-// trailing content) follows the first value. This prevents JSONL files from
-// being silently truncated to their first object by readStructuredJSON.
 func hasTrailingJSONValue(data []byte) bool {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	var first any

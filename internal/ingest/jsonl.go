@@ -63,17 +63,25 @@ func normalize(raw map[string]any) model.Event {
 
 func first(m map[string]any, keys ...string) any {
 	for _, k := range keys {
-		if v, ok := m[k]; ok && v != nil { return v }
+		if v, ok := m[k]; ok && v != nil {
+			return v
+		}
 	}
 	// Vendor exports commonly vary only in key casing or separators
 	// (EventID, event_id, EVENT-ID). Resolve aliases deterministically.
 	wanted := make(map[string]bool, len(keys))
-	for _, k := range keys { wanted[canonicalJSONKey(k)] = true }
+	for _, k := range keys {
+		wanted[canonicalJSONKey(k)] = true
+	}
 	actual := make([]string, 0, len(m))
-	for k := range m { actual = append(actual, k) }
+	for k := range m {
+		actual = append(actual, k)
+	}
 	sort.Strings(actual)
 	for _, k := range actual {
-		if wanted[canonicalJSONKey(k)] && m[k] != nil { return m[k] }
+		if wanted[canonicalJSONKey(k)] && m[k] != nil {
+			return m[k]
+		}
 	}
 	return nil
 }

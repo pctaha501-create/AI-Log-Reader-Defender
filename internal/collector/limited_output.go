@@ -9,7 +9,7 @@ const maxCollectorCommandOutputBytes = 64 << 20
 
 type limitedOutput struct {
 	buffer bytes.Buffer
-	limit int
+	limit  int
 }
 
 func (w *limitedOutput) Write(p []byte) (int, error) {

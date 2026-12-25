@@ -18,11 +18,11 @@ var networkKV = regexp.MustCompile("(?:^|\\s)(SRC|DST|SPT|DPT|PROTO|src_ip|dst_i
 
 type firewallEvent struct {
 	index int
-	at time.Time
-	port string
+	at    time.Time
+	port  string
 }
 
-type firewallGroup struct { host, source, destination string }
+type firewallGroup struct{ host, source, destination string }
 
 func analyzeNetwork(events []model.Event) []model.Finding {
 	findings := make([]model.Finding, 0)
@@ -58,25 +58,37 @@ func analyzeNetwork(events []model.Event) []model.Finding {
 		blocked[group] = append(blocked[group], firewallEvent{i, e.Timestamp, port})
 	}
 	groups := make([]firewallGroup, 0, len(blocked))
-	for group := range blocked { groups = append(groups, group) }
+	for group := range blocked {
+		groups = append(groups, group)
+	}
 	sort.Slice(groups, func(i, j int) bool {
 		a, b := groups[i], groups[j]
-		if a.host != b.host { return a.host < b.host }
-		if a.source != b.source { return a.source < b.source }
+		if a.host != b.host {
+			return a.host < b.host
+		}
+		if a.source != b.source {
+			return a.source < b.source
+		}
 		return a.destination < b.destination
 	})
 	for _, group := range groups {
 		src := group.source
 		items := blocked[group]
 		sort.SliceStable(items, func(i, j int) bool {
-			if items[i].at.IsZero() { return false }
-			if items[j].at.IsZero() { return true }
+			if items[i].at.IsZero() {
+				return false
+			}
+			if items[j].at.IsZero() {
+				return true
+			}
 			return items[i].at.Before(items[j].at)
 		})
 		best := []int{}
 		bestPorts := map[string]bool{}
 		for left := 0; left < len(items); left++ {
-			if items[left].at.IsZero() { continue }
+			if items[left].at.IsZero() {
+				continue
+			}
 			right := left
 			ports := make(map[string]bool)
 			for right < len(items) && !items[right].at.IsZero() && items[right].at.Sub(items[left].at) <= firewallWindow {
@@ -86,7 +98,9 @@ func analyzeNetwork(events []model.Event) []model.Finding {
 			if len(ports) > len(bestPorts) || (len(ports) == len(bestPorts) && right-left > len(best)) {
 				best = best[:0]
 				bestPorts = ports
-				for _, item := range items[left:right] { best = append(best, item.index) }
+				for _, item := range items[left:right] {
+					best = append(best, item.index)
+				}
 			}
 		}
 		if len(best) >= firewallScanThreshold && len(bestPorts) >= 5 {
@@ -109,8 +123,12 @@ func firewallEventSource(e model.Event) bool {
 
 func firewallAction(e model.Event) string {
 	id := strings.TrimSpace(e.EventID)
-	if id == "5152" || id == "5157" { return "blocked" }
-	if id == "5156" { return "allowed" }
+	if id == "5152" || id == "5157" {
+		return "blocked"
+	}
+	if id == "5156" {
+		return "allowed"
+	}
 	msg := strings.ToLower(e.Message)
 	action := strings.ToLower(networkField(e, "action", "act", "disposition"))
 	if containsAny(action, "block", "deny", "drop", "reject") || containsAny(msg, "ufw block", "blocked", "denied", "dropped", "drop packet", "reject packet", "action=deny", "action=block") {
@@ -126,13 +144,17 @@ func networkField(e model.Event, keys ...string) string {
 	for _, key := range keys {
 		if v, ok := e.Raw[key]; ok && v != nil {
 			s := strings.TrimSpace(fmt.Sprint(v))
-			if s != "" { return s }
+			if s != "" {
+				return s
+			}
 		}
 	}
 	for _, m := range networkKV.FindAllStringSubmatch(e.Message, -1) {
 		k, v := strings.ToLower(m[1]), strings.TrimSpace(m[2])
 		for _, key := range keys {
-			if k == strings.ToLower(key) { return v }
+			if k == strings.ToLower(key) {
+				return v
+			}
 		}
 	}
 	// CEF and LEEF extension keys are case-insensitive.
@@ -140,7 +162,9 @@ func networkField(e model.Event, keys ...string) string {
 		for _, key := range keys {
 			if strings.EqualFold(rawKey, key) && v != nil {
 				s := strings.TrimSpace(fmt.Sprint(v))
-				if s != "" { return s }
+				if s != "" {
+					return s
+				}
 			}
 		}
 	}

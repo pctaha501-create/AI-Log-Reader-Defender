@@ -67,8 +67,10 @@ func TestReadJSONLRejectsOversizedInput(t *testing.T) {
 }
 
 func TestJSONLNormalizesCaseAndSeparators(t *testing.T) {
-	events, err := ReadJSONL(strings.NewReader(`{"EventID":"4625","Computer":"host-1","Message":"login failed","SourceIP":"198.51.100.4"}`+"\n"))
-	if err != nil { t.Fatal(err) }
+	events, err := ReadJSONL(strings.NewReader(`{"EventID":"4625","Computer":"host-1","Message":"login failed","SourceIP":"198.51.100.4"}` + "\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(events) != 1 || events[0].EventID != "4625" || events[0].Host != "host-1" || events[0].Message != "login failed" || events[0].SourceIP != "198.51.100.4" {
 		t.Fatalf("case-insensitive aliases were not normalized: %#v", events)
 	}
